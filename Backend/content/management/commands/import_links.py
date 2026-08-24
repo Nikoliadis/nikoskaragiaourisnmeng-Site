@@ -32,11 +32,33 @@ SHEETS = {
 HEADING_TO_CATEGORY = {
     "ΘΕΜΑΤΑ ΚΑΙ ΑΠΑΝΤΗΣΕΙΣ": "ΘΕΜΑΤΑ - ΑΠΑΝΤΗΣΕΙΣ",
     "ΚΑΤΑΛΟΓΟΣ ΕΡΩΤΗΣΕΩΝ ΠΙΣΤΟΠΟΙΗΣΗΣ": "ΚΑΤΑΛΟΓΟΣ ΕΡΩΤΗΣΕΩΝ ΠΙΣΤΟΠΟΙΗΣΗΣ",
+    # The ministry writes its full name in the sheet; nobody wants seventy
+    # characters in a navigation menu.
+    "Γενικη Γραμματεια Επαγγελματικης Εκπαιδευσης Καταρτισης και δια βιου μαθησης":
+        "ΟΔΗΓΟΙ ΚΑΤΑΡΤΙΣΗΣ",
 }
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
 
 def clean(value) -> str:
     return " ".join(str(value).split()) if value else ""
+
+
+def looks_like_heading(text: str) -> bool:
+    """Whether a column C value is a category name rather than data.
+
+    Headings in this workbook are short and fully upper case. Addresses and
+    telephone numbers are upper case too, so digits and commas rule a value
+    out — otherwise every academy's street address would raise a warning.
+    """
+    return (
+        len(text) <= 45
+        and text == text.upper()
+        and not any(ch.isdigit() for ch in text)
+        and "," not in text
+    )
 
 
 # Boilerplate in the ministry's e-book file names: the class, the edition and
@@ -113,9 +135,13 @@ class Command(BaseCommand):
         except ImportError as exc:  # pragma: no cover - depends on environment
             raise CommandError("openpyxl is required: pip install openpyxl") from exc
 
-        path = Path(options["file"] or Path(__file__).resolve().parents[4] / "ΙΣΤΟΣΕΛΙΔΑ.xlsx")
-        if not path.exists():
-            raise CommandError(f"Workbook not found: {path}")
+        path = Path(options["file"]) if options["file"] else self._newest_workbook()
+        if path is None or not path.exists():
+            raise CommandError(
+                f"Workbook not found. Put it in {PROJECT_ROOT} as ΙΣΤΟΣΕΛΙΔΑ*.xlsx "
+                f"or pass --file."
+            )
+        self.stdout.write(f"Reading {path.name}")
 
         workbook = openpyxl.load_workbook(path, data_only=True)
         kept, created, updated, skipped = set(), 0, 0, []
@@ -143,7 +169,12 @@ class Command(BaseCommand):
                 # Column C can name a deeper category, but only when it is a
                 # heading rather than a link.
                 if len(row) > 2 and row[2].value and not row[2].hyperlink:
-                    deeper = self._find_category(section, clean(row[2].value), parent=parent)
+                    sub = clean(row[2].value)
+                    deeper = self._find_category(section, sub, parent=parent)
+                    if deeper is None and looks_like_heading(sub):
+                        # Without this the links below it are filed under
+                        # whatever came before, quietly and with no warning.
+                        skipped.append(f"{sheet_name}: no category for «{sub}»")
                     category = deeper or category
 
                 if category is None:
@@ -244,9 +275,22 @@ class Command(BaseCommand):
         if category.description != body:
             category.description = body
             category.save(update_fields=["description"])
-            self.stdout.write(f"  ✎ [{category.name}] κατάλογος μαθημάτων")
+            self.stdout.write(f"  ~ [{category.name}] κατάλογος μαθημάτων")
             return 1
         return 0
+
+    def _newest_workbook(self):
+        """The most recently modified ΙΣΤΟΣΕΛΙΔΑ*.xlsx in the project root.
+
+        The teacher sends a new workbook with the date in its name, so a fixed
+        filename means the command breaks on every update.
+        """
+        books = sorted(
+            PROJECT_ROOT.glob("ΙΣΤΟΣΕΛΙΔΑ*.xlsx"),
+            key=lambda f: f.stat().st_mtime,
+            reverse=True,
+        )
+        return books[0] if books else None
 
     def _find_category(self, section, heading, parent=None):
         """Match a workbook heading to a menu category, tolerating case.
