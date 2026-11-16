@@ -1,244 +1,88 @@
-# Εκπαιδευτική Ιστοσελίδα — Νικόλαος Καραγκιαούρης (Μηχανολόγος ΠΕ82)
+# 📚 Educational Website for a Mechanical Engineering Teacher
 
-Django 6 + Tailwind CSS v4 + HTMX + django-unfold admin.
+**🌐 Live: [nikoskaragiaourisnmeng.gr](https://nikoskaragiaourisnmeng.gr)**
 
-Οι μαθητές βλέπουν και κατεβάζουν υλικό (θέματα, ασκήσεις, e-books, ανακοινώσεις).
-Ο καθηγητής διαχειρίζεται τα πάντα από το admin panel — **χωρίς κώδικα**.
+*English · [Ελληνικά (setup & admin guide)](README.el.md)*
 
----
+A production website I built for a vocational school teacher (Mechanical Engineer,
+ΠΕ82). Students browse and download study material: Panhellenic exam papers,
+vocational high school (ΕΠΑΛ) books, exercises, vocational training resources
+and university admissions info. The teacher runs everything from a Greek admin
+panel, **with no code involved**.
 
-## Δομή project
-
-```
-Backend/            Ο κώδικας του Django
-  manage.py           όλες οι εντολές τρέχουν από εδώ
-  requirements.txt
-  config/             settings, urls, wsgi/asgi
-  content/            models, views, admin, validators, storage, tests
-    migrations/       η δομή της βάσης (κώδικας, όχι δεδομένα)
-
-Frontend/           Ό,τι βλέπει ο browser
-  templates/          base.html, navbar, σελίδες
-  src/                input.css + fonts.css (πηγές Tailwind — ΔΕΝ σερβίρονται)
-  static/             ό,τι φτάνει στον browser:
-    css/app.css         χτισμένο — μην το επεξεργάζεσαι με το χέρι
-    js/                 htmx + τα script του site (τοπικά, όχι από CDN)
-    fonts/              Inter + Material Symbols (τοπικά, όχι από Google)
-    img/hero/           οι φωτογραφίες του slideshow
-  staticfiles/        αποτέλεσμα του collectstatic (παραγωγή)
-
-Database/           Τα δεδομένα — τίποτα εδώ δεν μπαίνει στο git
-  db.sqlite3          η βάση
-  protected_media/    τα ανεβασμένα αρχεία (ΕΚΤΟΣ web root)
-  media/              δημόσιες εικόνες ανακοινώσεων
-
-.env                Ρυθμίσεις περιβάλλοντος (ΠΟΤΕ στο git)
-```
-
-## Τεχνολογίες
-
-| Ρόλος | Εργαλείο |
-|---|---|
-| Web framework | Django 6 |
-| Admin panel | django-unfold (στα Ελληνικά) |
-| CSS | Tailwind CSS v4 (standalone binary μέσω `pytailwindcss` — **δεν χρειάζεται Node.js**) |
-| Διαδραστικότητα | HTMX (φόρμα επικοινωνίας χωρίς reload) |
-| Έλεγχος αρχείων | `filetype` (MIME sniffing, καθαρή Python) |
+![Django](https://img.shields.io/badge/Django%206-092E20?style=for-the-badge&logo=django&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS%20v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![HTMX](https://img.shields.io/badge/HTMX-3366CC?style=for-the-badge&logo=htmx&logoColor=white)
+![Nginx](https://img.shields.io/badge/Nginx-009639?style=for-the-badge&logo=nginx&logoColor=white)
+![Gunicorn](https://img.shields.io/badge/Gunicorn-499848?style=for-the-badge&logo=gunicorn&logoColor=white)
 
 ---
 
-# Πώς τρέχω το project στον υπολογιστή μου (localhost)
+## ✨ Features
 
-## Πρώτη φορά — εγκατάσταση
+- **Content sections** for Panhellenic exams, ΕΠΑΛ books, vocational high schools, vocational training and higher education. Each has its own categories, documents and external links.
+- **Admin panel** (django-unfold, fully in Greek) where the teacher uploads files, writes announcements and organises the menu.
+- **Protected downloads.** Uploaded files are stored outside the web root and served through a Django view.
+- **Announcements** with a rich-text editor. HTML is sanitised on save.
+- **Contact form** powered by HTMX (no page reload), with rate limiting and email notifications to the teacher.
+- **Light / dark theme**, responsive layout and self-hosted fonts and JS (no Google Fonts or CDNs).
+- **SEO-ready** with a sitemap and clean Greek (unicode) slugs.
+- **Bulk import** of links from an Excel workbook via a custom management command (`import_links`).
 
-Άνοιξε ένα τερματικό **στον φάκελο του project** (`nikoskaragiaourisnmeng-Site`).
+## 🔒 Security
 
-**1. Virtual environment & εξαρτήσεις**
-```bat
-python -m venv venv
-venv\Scripts\activate
-pip install -r Backend\requirements.txt
-```
-> Όταν το venv είναι ενεργό, βλέπεις `(venv)` στην αρχή της γραμμής.
+The project was audited against **OWASP Top 10 (2021)** and **OWASP ASVS Level 2**,
+and its security score went from **62 to 88 / 100** (the full report is in [SECURITY.md](SECURITY.md)). Highlights:
 
-**2. Ρυθμίσεις περιβάλλοντος**
-```bat
-copy .env.example .env
-```
-Άνοιξε το `.env` και βάλε ένα δικό σου `DJANGO_SECRET_KEY`. Φτιάξε ένα με:
-```bat
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
-
-**3. Βάση δεδομένων**
-```bat
-cd Backend
-python manage.py migrate
-python manage.py createsuperuser
-```
-
-**4. Χτίσιμο του CSS** (από τον φάκελο `Backend`)
-```bat
-tailwindcss -i ..\Frontend\src\input.css -o ..\Frontend\static\css\app.css --minify
-```
-
-**5. Το μενού της ιστοσελίδας**
-```bat
-python manage.py setup_menu
-```
-Φτιάχνει τις κατηγορίες του menu (ΘΕΜΑΤΑ - ΑΠΑΝΤΗΣΕΙΣ, ΝΑΥΤΙΚΟΥ ΤΟΜΕΑ, ΠΑΝΕΠΙΣΤΗΜΙΑ ›
-ΠΡΟΠΤΥΧΙΑΚΑ κ.λπ.). Τρέχει όσες φορές θέλεις χωρίς να δημιουργεί διπλότυπα και χωρίς
-να πειράζει τα αρχεία. Με `--prune` σβήνει και όσες κατηγορίες δεν ανήκουν στο μενού
-(κρατά πάντα όσες έχουν έγγραφα).
-
-## Κάθε φορά που θέλω να δουλέψω
-
-```bat
-venv\Scripts\activate
-cd Backend
-python manage.py runserver
-```
-
-Και μετά στον browser:
-
-| Τι | Διεύθυνση |
+| Area | Measure |
 |---|---|
-| Η ιστοσελίδα | http://127.0.0.1:8000/ |
-| Το admin panel | http://127.0.0.1:8000/admin/ |
+| Passwords | **Argon2id** hashing (OWASP recommended) |
+| Brute force | **django-axes** login lockout, **django-ratelimit** on the contact form |
+| XSS | **nh3** sanitising of admin-written HTML before it reaches the database, strict **Content-Security-Policy** (django-csp) |
+| File uploads | Magic-byte MIME sniffing (`filetype`), extension allow-list, path-traversal hardening, storage outside the web root |
+| Deployment | `manage.py check --deploy` clean, `pip-audit` with no known vulnerabilities, app runs as a non-root user |
 
-Για να σταματήσεις τον server: **Ctrl + C** στο τερματικό.
+## 🧪 Tests
 
-> **Όλες οι εντολές `manage.py` τρέχουν μέσα από τον φάκελο `Backend`.**
-> Αν δεις `No module named 'config'`, είσαι σε λάθος φάκελο.
+**109 automated tests** cover models, views, upload hardening, sanitising, static assets,
+rate limiting and the admin workflows.
 
-## Φωτεινό / σκοτεινό θέμα
-
-Την **πρώτη φορά** η ιστοσελίδα ακολουθεί τη ρύθμιση του λειτουργικού του
-επισκέπτη (Windows: Ρυθμίσεις → Εξατομίκευση → Χρώματα). Με το κουμπί
-🌙/☀️ στο menu αλλάζει χειροκίνητα, και η επιλογή θυμάται στον browser του.
-Όσο δεν έχει πατήσει το κουμπί, συνεχίζει να ακολουθεί το σύστημα — αν αλλάξεις
-τα Windows σε σκοτεινό, αλλάζει κι αυτή αμέσως.
-
-Τεχνικά: το `Frontend/static/js/theme.js` γράφει `data-theme="light|dark"` στο
-`<html>` **πριν** ζωγραφιστεί η σελίδα (γι' αυτό φορτώνεται χωρίς `defer` —
-αλλιώς θα άστραφτε άσπρο). Στα templates τα σκούρα χρώματα γράφονται με το
-πρόθεμα `dark:`, π.χ. `bg-white dark:bg-slate-900`.
-
-## Όταν αλλάζω σχεδίαση (CSS)
-
-Σε **δεύτερο** τερματικό, μέσα από τον φάκελο `Backend`, άφησε το Tailwind να
-ξαναχτίζει αυτόματα με κάθε αλλαγή σε template:
-```bat
-tailwindcss -i ..\Frontend\src\input.css -o ..\Frontend\static\css\app.css --watch
-```
-Ο `runserver` τρέχει στο πρώτο τερματικό. Ανανέωσε τη σελίδα για να δεις αλλαγές.
-
-## Όταν αλλάζω models
-
-```bat
-cd Backend
-python manage.py makemigrations
-python manage.py migrate
-```
-
-## Tests
-
-```bat
+```bash
 cd Backend
 python manage.py test content
 ```
-Καλύπτουν τον έλεγχο των uploads, τη λήψη αρχείων και τη δημιουργία slug. Τρέχουν
-σε προσωρινή βάση και προσωρινό φάκελο αρχείων — δεν αγγίζουν το `Database/`.
 
-## Συνηθισμένα προβλήματα
+## 🚀 Deployment
 
-| Μήνυμα | Τι φταίει |
-|---|---|
-| `No module named 'config'` | Δεν είσαι στον φάκελο `Backend`. |
-| `DJANGO_SECRET_KEY is not set` | Λείπει το `.env` ή το κλειδί μέσα του (εμφανίζεται μόνο με `DJANGO_DEBUG=False`). |
-| Η σελίδα φαίνεται χωρίς σχεδίαση | Δεν έχει χτιστεί το CSS — τρέξε την εντολή του Tailwind (βήμα 4). |
-| `That port is already in use` | Τρέχει ήδη server. Κλείσ' τον ή `python manage.py runserver 8001`. |
+The site runs in production on **Ubuntu + Nginx + Gunicorn** under **systemd**, with log
+rotation. Ready-made configs and a step-by-step guide are in [`deploy/`](deploy/).
 
----
-
-## Το μενού της ιστοσελίδας
+## 🗂️ Project structure
 
 ```
-ΑΡΧΙΚΗ ΣΕΛΙΔΑ
-ΠΑΝΕΛΛΑΔΙΚΕΣ ΕΞΕΤΑΣΕΙΣ ── ΘΕΜΑΤΑ - ΑΠΑΝΤΗΣΕΙΣ, ΑΝΑΚΟΙΝΩΣΕΙΣ
-ΒΙΒΛΙΑ ΕΠΑΛ ────────────── ΝΑΥΤΙΚΟΥ ΤΟΜΕΑ, ΜΗΧΑΝΟΛΟΓΙΚΟΥ ΤΟΜΕΑ,
-                           ΗΛΕΚΤΡΟΛΟΓΙΚΟΥ ΤΟΜΕΑ, ΓΕΝΙΚΗΣ ΠΑΙΔΕΙΑΣ
-ΕΠΑΓΓΕΛΜΑΤΙΚΑ ΛΥΚΕΙΑ ───── ΠΡΟΓΡΑΜΜΑΤΑ ΣΠΟΥΔΩΝ, ΤΡΑΠΕΖΑ ΘΕΜΑΤΩΝ,
-                           ΜΑΘΗΜΑΤΑ ΕΝΔΟΣΧΟΛΙΚΩΝ ΕΞΕΤΑΣΕΩΝ
-ΣΧΟΛΕΣ ΕΠΑΓΓ. ΚΑΤΑΡΤΙΣΗΣ ─ ΕΟΠΠΕΠ, ΚΑΤΑΛΟΓΟΣ ΕΡΩΤΗΣΕΩΝ ΠΙΣΤΟΠΟΙΗΣΗΣ
-ΤΡΙΤΟΒΑΘΜΙΑ ΕΚΠΑΙΔΕΥΣΗ ─── ΠΑΝΕΠΙΣΤΗΜΙΑ (› ΠΡΟΠΤΥΧΙΑΚΑ, › ΜΕΤΑΠΤΥΧΙΑΚΑ),
-                           ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ
-ΕΠΙΚΟΙΝΩΝΙΑ
+Backend/     Django project: config/ (settings, urls) and content/ (models, views, admin, validators, tests)
+Frontend/    Templates, Tailwind sources and static files (htmx, fonts, images)
+Database/    SQLite DB and uploaded media (never committed)
+deploy/      nginx.conf, gunicorn.conf.py, systemd unit, logrotate, deploy guide
 ```
 
-Η **σειρά των ενοτήτων** ορίζεται από τη σειρά που γράφονται στο `Section`
-(`Backend/content/models.py`) — αλλάζοντάς τη, αλλάζει και το menu και οι κάρτες της
-αρχικής. Οι **κατηγορίες** μέσα σε κάθε ενότητα είναι δεδομένα: τις αλλάζεις από το
-admin, χωρίς κώδικα.
+## 🛠️ Run locally
+
+```bash
+python -m venv venv
+venv\Scripts\activate             # Windows (Linux/macOS: source venv/bin/activate)
+pip install -r Backend/requirements.txt
+copy .env.example .env            # then set DJANGO_SECRET_KEY
+cd Backend
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+The full guide (Tailwind build, menu setup, email notifications, common issues) is in
+[README.el.md](README.el.md), written in Greek for the site owner.
 
 ---
 
-## Πώς προσθέτει υλικό ο καθηγητής
-
-1. Μπαίνει στο **/admin/** με τον λογαριασμό του.
-2. **Κατηγορίες** → φτιάχνει π.χ. «Θέματα 2024» (επιλέγει Ενότητα: Πανελλαδικές). Για
-   υποκατηγορία, ορίζει «Γονική κατηγορία».
-3. **Έγγραφα / Υλικό** → «Προσθήκη»: τίτλος, κατηγορία, ανέβασμα αρχείου. Το όνομα, το
-   μέγεθος και ο τύπος συμπληρώνονται αυτόματα.
-4. **Ανακοινώσεις** → κείμενο με μορφοποίηση (rich text) + προαιρετική εικόνα.
-5. **Μηνύματα επικοινωνίας** → διαβάζει όσα στέλνουν οι μαθητές.
-
-### Ειδοποίηση με email
-
-Κάθε μήνυμα από τη φόρμα επικοινωνίας **αποθηκεύεται στο admin** και παράλληλα
-στέλνεται με email. Παραλήπτης είναι το email του λογαριασμού superuser όπως
-είναι γραμμένο στο admin — αλλάζεις το email εκεί και ακολουθεί, χωρίς κώδικα.
-Το «Απάντηση» στο email πηγαίνει κατευθείαν στον μαθητή.
-
-Χρειάζεται SMTP στο `.env` (δες `.env.example`). **Χωρίς ρύθμιση** το μήνυμα
-τυπώνεται στο τερματικό αντί να σταλεί — έτσι δεν στέλνεται τίποτα κατά λάθος
-από τον υπολογιστή σου. Αν ο mail server πέσει, το μήνυμα **δεν χάνεται**:
-είναι ήδη στη βάση.
-
-> Gmail και Yahoo θέλουν **App Password**, όχι τον κανονικό σου κωδικό.
-
-Οι κατηγορίες εμφανίζονται **αυτόματα** στα dropdown του menu. Δύο κατηγορίες
-μπορούν να έχουν το ίδιο όνομα σε διαφορετικές ενότητες — η δεύτερη παίρνει
-αυτόματα ξεχωριστή διεύθυνση (`…-2`).
-
----
-
-## Ασφάλεια αρχείων
-
-- Τα αρχεία αποθηκεύονται στο `Database/protected_media/` με **τυχαίο όνομα UUID**·
-  το πραγματικό όνομα κρατιέται στη βάση.
-- Δεν υπάρχει δημόσιο URL· η λήψη γίνεται **μόνο** μέσω του `content.views.download`
-  (`/lipsi/<id>/`), που σερβίρει το αρχείο με το σωστό όνομα.
-- Κάθε ανέβασμα ελέγχεται (`Backend/content/validators.py`):
-  - **Whitelist επεκτάσεων:** pdf, doc, docx, jpg, jpeg, png
-  - **Όριο μεγέθους:** 25 MB (ρυθμίζεται με `MAX_UPLOAD_SIZE`)
-  - **MIME sniffing:** τα magic bytes πρέπει να ταιριάζουν με την επέκταση
-    (μπλοκάρει π.χ. `.exe` ή HTML μετονομασμένο σε `.pdf`). Αρχείο που δεν
-    αναγνωρίζεται καθόλου απορρίπτεται — μόνη εξαίρεση το παλιό `.doc`, που
-    πράγματι δεν έχει αξιόπιστη υπογραφή.
-- Ο τύπος MIME που αποθηκεύεται και επιστρέφεται στη λήψη προκύπτει από την
-  **ελεγμένη επέκταση**, ποτέ από αυτό που δηλώνει ο browser.
-
----
-
-## Παραγωγή (production) — σημειώσεις
-
-- Βάλε `DJANGO_DEBUG=False` και σωστό `DJANGO_ALLOWED_HOSTS` στο `.env`. Χωρίς
-  `DJANGO_SECRET_KEY` το project **αρνείται να ξεκινήσει** — αυτό είναι σκόπιμο.
-- Όρισε το `PROTECTED_MEDIA_ROOT` σε φάκελο **εκτός** του document root του web server.
-- `python manage.py collectstatic` και σέρβιρε το `Frontend/staticfiles/` από τον web server.
-- Για μεγάλα αρχεία, χρησιμοποίησε `X-Sendfile`/`X-Accel-Redirect` αντί για streaming
-  μέσω Django (η τρέχουσα υλοποίηση με `FileResponse` δουλεύει, αλλά περνά από τη Python).
-- Λογαριασμός καθηγητή: φτιάξε του χρήστη **staff** με δικαιώματα μόνο στα models που
-  χρειάζεται (ή άφησέ τον superuser αν είναι ο μόνος διαχειριστής).
-- Κράτα backup τον φάκελο `Database/` — δες το `Database/README.md`.
+Built and maintained by **[Nikolaos Nikoliadis](https://github.com/Nikoliadis)**.
