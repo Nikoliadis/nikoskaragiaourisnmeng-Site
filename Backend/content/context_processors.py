@@ -1,8 +1,22 @@
 """Builds the navbar dropdown structure available to every template."""
 
+from urllib.parse import unquote
+
 from django.db.models import Prefetch
+from django.utils.translation import gettext_lazy as _
 
 from .models import Category, Section
+
+# Categories that get their own place in the navbar, next to the sections,
+# instead of sitting inside their section's dropdown. Only the menu changes:
+# the page keeps its section and its URL. A category renamed in the admin simply
+# falls back into the dropdown.
+# The no-break space decides where the two-line label breaks.
+NAVBAR_CATEGORIES = {
+    (Section.TRITOVATHMIA, "ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ"): _(
+        "Ακαδημίες Εμπορικού\N{NO-BREAK SPACE}Ναυτικού"
+    ),
+}
 
 
 def navigation(request):
@@ -22,7 +36,16 @@ def navigation(request):
         )
     )
     menu = {value: {"label": label, "items": []} for value, label in Section.choices}
+    promoted = []
     for category in roots:
+        label = NAVBAR_CATEGORIES.get((category.section, category.name))
+        if label:
+            url = category.get_absolute_url()
+            # reverse() percent-encodes Greek; request.path is already decoded.
+            promoted.append(
+                {"label": label, "url": url, "active": request.path == unquote(url)}
+            )
+            continue
         # Ignore rows pointing at a section that no longer exists.
         if category.section in menu:
             menu[category.section]["items"].append(category)
@@ -30,4 +53,5 @@ def navigation(request):
     return {
         "nav_sections": Section,
         "nav_menu": menu,
+        "nav_promoted": promoted,
     }

@@ -18,6 +18,7 @@ from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
+from .context_processors import NAVBAR_CATEGORIES
 from .management.commands.setup_menu import MENU
 from .models import Announcement, Category, ContactMessage, Document, Link, Section
 from .validators import detect_content_type, validate_filename, validate_upload
@@ -1038,9 +1039,22 @@ class MenuTests(TestCase):
             self.assertContains(response, Section(section).label)
             for name, children in roots:
                 with self.subTest(name=name):
-                    self.assertContains(response, name)
+                    # A promoted category sits in the bar under its own label.
+                    self.assertContains(
+                        response, NAVBAR_CATEGORIES.get((section, name), name)
+                    )
                     for child in children:
                         self.assertContains(response, child)
+
+    def test_promoted_category_leaves_the_dropdown_and_lights_up_when_open(self):
+        category = Category.objects.get(name="ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ")
+        home = self.client.get(reverse("content:home"))
+        self.assertNotIn(
+            category, home.context["nav_menu"][Section.TRITOVATHMIA]["items"]
+        )
+        self.assertFalse(home.context["nav_promoted"][0]["active"])
+        page = self.client.get(category.get_absolute_url())
+        self.assertTrue(page.context["nav_promoted"][0]["active"])
 
     def test_every_menu_category_page_opens(self):
         for category in Category.objects.all():
