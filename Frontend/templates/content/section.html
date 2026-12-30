@@ -2,6 +2,9 @@
 {% load i18n %}
 
 {% block title %}{{ section_label }} — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block description %}{% include "partials/meta_section.html" %}{% endblock %}
+{% block og_title %}{{ section_label }} — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block og_description %}{% include "partials/meta_section.html" %}{% endblock %}
 
 {% block content %}
 <div class="border-b border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800">

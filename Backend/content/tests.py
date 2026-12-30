@@ -1127,3 +1127,36 @@ class ReverseProxyTests(TestCase):
             HTTP_X_REAL_IP="203.0.113.2",
         )
         self.assertEqual(ContactMessage.objects.count(), after_flood + 1)
+
+
+class PageDescriptionTests(TestCase):
+    """Search results and shared links must describe the page they point at."""
+
+    def test_every_page_has_its_own_description_and_share_title(self):
+        root = Category.objects.create(name="Θέματα", section=Section.PANELLINIES)
+        other = Category.objects.create(name="Θέματα", section=Section.EBOOKS)
+        Link.objects.create(
+            category=root, title='Ύλη "2027" & πρόγραμμα', url="https://a.gr/"
+        )
+        news = Announcement.objects.create(title="Νέο", content="<p>Κείμενο</p>")
+        urls = [
+            reverse("content:home"),
+            reverse("content:profile"),
+            reverse("content:announcements"),
+            reverse("content:contact"),
+            *(reverse("content:section", args=[s]) for s in Section.values),
+            root.get_absolute_url(),
+            other.get_absolute_url(),
+            news.get_absolute_url(),
+        ]
+        for pattern in (
+            r'<meta name="description" content="([^"]+)">',
+            r'<meta property="og:title" content="([^"]+)">',
+            r"<title>([^<]+)</title>",
+        ):
+            found = []
+            for url in urls:
+                match = re.search(pattern, self.client.get(url).content.decode())
+                self.assertIsNotNone(match, f"{pattern} missing on {url}")
+                found.append(match.group(1))
+            self.assertEqual(len(set(found)), len(urls), found)

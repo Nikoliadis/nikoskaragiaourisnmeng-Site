@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{{ category.name }} — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block title %}{{ category.name }} · {{ category.get_section_display }} — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block description %}{% include "partials/meta_category.html" %}{% endblock %}
+{% block og_title %}{{ category.name }} · {{ category.get_section_display }}{% endblock %}
+{% block og_description %}{% include "partials/meta_category.html" %}{% endblock %}
 
 {% block content %}
 <div class="border-b border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800">

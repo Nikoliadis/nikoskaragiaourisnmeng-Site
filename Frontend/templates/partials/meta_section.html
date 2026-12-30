@@ -1,0 +1,1 @@
+{% filter truncatechars:160 %}{{ section_label }} — υλικό και σύνδεσμοι από τον Νικόλαο Καραγκιαούρη{% if roots %}: {% for cat in roots %}{{ cat.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.{% endfilter %}

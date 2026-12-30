@@ -2,6 +2,9 @@
 {% load i18n %}
 
 {% block title %}{{ announcement.title }} — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block description %}{{ announcement.title }}: {{ announcement.content|striptags|truncatechars:110 }}{% endblock %}
+{% block og_title %}{{ announcement.title }}{% endblock %}
+{% block og_description %}{{ announcement.content|striptags|truncatechars:160 }}{% endblock %}
 
 {% block content %}
 <article class="container-page max-w-3xl py-12">

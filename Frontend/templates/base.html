@@ -45,7 +45,7 @@
   <meta property="og:locale" content="el_GR">
   <meta property="og:title" content="{% block og_title %}Νικόλαος Καραγκιαούρης — Εκπαιδευτικό υλικό Μηχανολογίας{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Παλιά θέματα, ασκήσεις, εργασίες και e-books για τους μαθητές των ΕΠΑΛ — οργανωμένα και έτοιμα για λήψη.{% endblock %}">
-  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
