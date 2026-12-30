@@ -38,6 +38,13 @@ HEADING_TO_CATEGORY = {
         "ΟΔΗΓΟΙ ΚΑΤΑΡΤΙΣΗΣ",
 }
 
+# Where a heading's links go when the sheet names no subcategory. The workbook
+# lists the public academies straight under their heading; a ΙΔΙΩΤΙΚΕΣ heading in
+# column C still files the rows below it under that one.
+DEFAULT_SUBCATEGORY = {
+    "ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ": "ΔΗΜΟΣΙΕΣ",
+}
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
@@ -165,6 +172,11 @@ class Command(BaseCommand):
                         skipped.append(f"{sheet_name}: no category for «{heading}»")
                     else:
                         parent = category = found
+                        default = DEFAULT_SUBCATEGORY.get(found.name)
+                        if default:
+                            category = (
+                                found.children.filter(name=default).first() or found
+                            )
 
                 # Column C can name a deeper category, but only when it is a
                 # heading rather than a link.

@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _, ngettext
 from django_ratelimit.decorators import ratelimit
 
 from .forms import ContactForm
-from .models import Announcement, Category, Document, Link, Section
+from .models import Announcement, Category, Document, Section
 from .notifications import send_contact_notification
 
 security_log = logging.getLogger("content.security")
@@ -47,13 +47,47 @@ HERO_SLIDES = [
 ]
 
 
-def _active_documents(category):
-    """All visible documents in a category and its direct subcategories."""
-    return (
-        Document.objects.filter(is_active=True)
-        .filter(Q(category=category) | Q(category__parent=category))
-        .select_related("category")
+def _category_cards(categories):
+    """Categories with the material count each card shows under its name.
+
+    A category answers for its uploaded files *and* links, its own and its
+    subcategories'. Counting only its own documents made every category here
+    read "0 αρχεία" even when it held a dozen links.
+    """
+    cards = (
+        categories
+        .annotate(
+            doc_count=Count(
+                "documents", filter=Q(documents__is_active=True), distinct=True
+            ),
+            link_count=Count("links", filter=Q(links__is_active=True), distinct=True),
+            child_doc_count=Count(
+                "children__documents",
+                filter=Q(children__documents__is_active=True),
+                distinct=True,
+            ),
+            child_link_count=Count(
+                "children__links",
+                filter=Q(children__links__is_active=True),
+                distinct=True,
+            ),
+        )
+        .prefetch_related("children")
     )
+    for card in cards:
+        files = card.doc_count + card.child_doc_count
+        links_here = card.link_count + card.child_link_count
+        card.item_count = files + links_here
+        # Say what the things actually are rather than calling a link a file.
+        if card.item_count == 0:
+            card.item_label = _("Χωρίς υλικό ακόμη")
+        elif not links_here:
+            card.item_label = ngettext("αρχείο", "αρχεία", files)
+        elif not files:
+            card.item_label = ngettext("σύνδεσμος", "σύνδεσμοι", links_here)
+        else:
+            card.item_label = ngettext("στοιχείο", "στοιχεία", card.item_count)
+    return cards
 
 
 def home(request):
@@ -86,42 +120,9 @@ def section_view(request, section):
     if section not in Section.values:
         raise Http404
     label = Section(section).label
-    # A category page shows uploaded files *and* links, from the category and
-    # its subcategories. Counting only its own documents made every category
-    # here read "0 αρχεία" even when it held a dozen links.
-    roots = (
+    roots = _category_cards(
         Category.objects.filter(section=section, parent__isnull=True, is_active=True)
-        .annotate(
-            doc_count=Count(
-                "documents", filter=Q(documents__is_active=True), distinct=True
-            ),
-            link_count=Count("links", filter=Q(links__is_active=True), distinct=True),
-            child_doc_count=Count(
-                "children__documents",
-                filter=Q(children__documents__is_active=True),
-                distinct=True,
-            ),
-            child_link_count=Count(
-                "children__links",
-                filter=Q(children__links__is_active=True),
-                distinct=True,
-            ),
-        )
-        .prefetch_related("children")
     )
-    for root in roots:
-        files = root.doc_count + root.child_doc_count
-        links_here = root.link_count + root.child_link_count
-        root.item_count = files + links_here
-        # Say what the things actually are rather than calling a link a file.
-        if root.item_count == 0:
-            root.item_label = _("Χωρίς υλικό ακόμη")
-        elif not links_here:
-            root.item_label = ngettext("αρχείο", "αρχεία", files)
-        elif not files:
-            root.item_label = ngettext("σύνδεσμος", "σύνδεσμοι", links_here)
-        else:
-            root.item_label = ngettext("στοιχείο", "στοιχεία", root.item_count)
     loose_docs = Document.objects.filter(
         is_active=True, category__section=section
     ).select_related("category")[:100]
@@ -134,16 +135,20 @@ def section_view(request, section):
 
 def category_view(request, slug):
     category = get_object_or_404(Category, slug=slug, is_active=True)
-    documents = _active_documents(category)
-    # Links live on the category itself and on its direct subcategories, the
-    # same rule the documents follow.
-    links = Link.objects.filter(is_active=True).filter(
-        Q(category=category) | Q(category__parent=category)
-    )
+    # Subcategories get a card each and keep their material on their own page;
+    # only what is filed directly under this category is listed here.
+    subcategories = _category_cards(category.children.filter(is_active=True))
+    documents = category.documents.filter(is_active=True).select_related("category")
+    links = category.links.filter(is_active=True)
     return render(
         request,
         "content/category.html",
-        {"category": category, "documents": documents, "links": links},
+        {
+            "category": category,
+            "subcategories": subcategories,
+            "documents": documents,
+            "links": links,
+        },
     )
 
 

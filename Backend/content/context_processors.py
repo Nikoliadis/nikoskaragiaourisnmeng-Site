@@ -40,10 +40,17 @@ def navigation(request):
     for category in roots:
         label = NAVBAR_CATEGORIES.get((category.section, category.name))
         if label:
-            url = category.get_absolute_url()
-            # reverse() percent-encodes Greek; request.path is already decoded.
+            children = list(category.children.all())
+            pages = [category, *children]
             promoted.append(
-                {"label": label, "url": url, "active": request.path == unquote(url)}
+                {
+                    "label": label,
+                    "url": category.get_absolute_url(),
+                    "children": children,
+                    # reverse() percent-encodes Greek; request.path is decoded.
+                    "active": request.path
+                    in {unquote(page.get_absolute_url()) for page in pages},
+                }
             )
             continue
         # Ignore rows pointing at a section that no longer exists.

@@ -297,6 +297,18 @@ class SectionCountTests(ProtectedMediaTestCase):
         self.assertContains(response, "Χωρίς υλικό ακόμη")
         self.assertNotContains(response, "0 αρχεί")
 
+    def test_a_parent_page_shows_subcategory_cards_not_their_material(self):
+        Link.objects.create(category=self.child, title="Του παιδιού", url="https://a.gr/")
+        Link.objects.create(category=self.root, title="Δικό της", url="https://b.gr/")
+        page = self.client.get(self.root.get_absolute_url())
+        (card,) = page.context["subcategories"]
+        self.assertEqual((card.name, card.item_count), ("Υποκατηγορία", 1))
+        self.assertContains(page, "Δικό της")
+        self.assertNotContains(page, "https://a.gr/")
+        self.assertContains(
+            self.client.get(self.child.get_absolute_url()), "https://a.gr/"
+        )
+
 
 class SecurityHeaderTests(TestCase):
     def test_public_page_carries_a_strict_csp(self):
@@ -1055,6 +1067,31 @@ class MenuTests(TestCase):
         self.assertFalse(home.context["nav_promoted"][0]["active"])
         page = self.client.get(category.get_absolute_url())
         self.assertTrue(page.context["nav_promoted"][0]["active"])
+        child = Category.objects.get(name="ΔΗΜΟΣΙΕΣ")
+        page = self.client.get(child.get_absolute_url())
+        self.assertTrue(page.context["nav_promoted"][0]["active"])
+        self.assertContains(page, "ΔΗΜΟΣΙΕΣ · ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ")
+
+    def test_workbook_files_academies_as_public_unless_told_otherwise(self):
+        import openpyxl
+
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        sheet.title = "ΤΡΙΤΟΒΑΘΜΙΑ ΕΚΠΑΙΔΕΥΣΗ"
+        # The importer also reads the subject list from this sheet.
+        workbook.create_sheet("ΕΠΑΓΓΕΛΜΑΤΙΚΑ ΛΥΚΕΙΑ")
+        sheet["B1"] = "ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ"
+        sheet["C1"], sheet["C1"].hyperlink = "Μία", "https://a.gr/"
+        sheet["C2"] = "ΙΔΙΩΤΙΚΕΣ"
+        sheet["C3"], sheet["C3"].hyperlink = "Άλλη", "https://b.gr/"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "book.xlsx"
+            workbook.save(path)
+            call_command("import_links", file=str(path), stdout=StringIO())
+        self.assertEqual(
+            dict(Link.objects.values_list("url", "category__name")),
+            {"https://a.gr/": "ΔΗΜΟΣΙΕΣ", "https://b.gr/": "ΙΔΙΩΤΙΚΕΣ"},
+        )
 
     def test_every_menu_category_page_opens(self):
         for category in Category.objects.all():
