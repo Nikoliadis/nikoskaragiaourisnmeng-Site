@@ -1072,6 +1072,15 @@ class MenuTests(TestCase):
         self.assertTrue(page.context["nav_promoted"][0]["active"])
         self.assertContains(page, "ΔΗΜΟΣΙΕΣ · ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ")
 
+    def test_promoted_category_is_not_listed_under_its_old_section(self):
+        section = Section(Section.TRITOVATHMIA)
+        page = self.client.get(reverse("content:section", args=[section]))
+        self.assertEqual([c.name for c in page.context["roots"]], ["ΠΑΝΕΠΙΣΤΗΜΙΑ"])
+        crumb = f">{section.label}</a> /"
+        for name, shown in (("ΔΗΜΟΣΙΕΣ", False), ("ΠΡΟΠΤΥΧΙΑΚΑ", True)):
+            url = Category.objects.get(name=name).get_absolute_url()
+            self.assertEqual(crumb in self.client.get(url).content.decode(), shown)
+
     def test_workbook_files_academies_as_public_unless_told_otherwise(self):
         import openpyxl
 

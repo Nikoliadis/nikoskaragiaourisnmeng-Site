@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{{ category.name }} · {% firstof category.parent.name category.get_section_display %} — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block title %}{{ category.name }}{% if category.parent %} · {{ category.parent.name }}{% elif not promoted %} · {{ category.get_section_display }}{% endif %} — Νικόλαος Καραγκιαούρης{% endblock %}
 {% block description %}{% include "partials/meta_category.html" %}{% endblock %}
-{% block og_title %}{{ category.name }} · {% firstof category.parent.name category.get_section_display %}{% endblock %}
+{% block og_title %}{{ category.name }}{% if category.parent %} · {{ category.parent.name }}{% elif not promoted %} · {{ category.get_section_display }}{% endif %}{% endblock %}
 {% block og_description %}{% include "partials/meta_category.html" %}{% endblock %}
 
 {% block content %}
@@ -11,7 +11,7 @@
   <div class="container-page py-10">
     <nav class="mb-2 text-sm text-slate-400 dark:text-slate-500">
       <a href="{% url 'content:home' %}" class="hover:text-brand-600">Αρχική</a> /
-      <a href="{% url 'content:section' section=category.section %}" class="hover:text-brand-600">{{ category.get_section_display }}</a> /
+      {% if not promoted %}<a href="{% url 'content:section' section=category.section %}" class="hover:text-brand-600">{{ category.get_section_display }}</a> /{% endif %}
       {% if category.parent %}<a href="{{ category.parent.get_absolute_url }}" class="hover:text-brand-600">{{ category.parent.name }}</a> /{% endif %}
       <span class="text-slate-600 dark:text-slate-400">{{ category.name }}</span>
     </nav>

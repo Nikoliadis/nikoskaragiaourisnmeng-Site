@@ -8,15 +8,21 @@ from django.utils.translation import gettext_lazy as _
 from .models import Category, Section
 
 # Categories that get their own place in the navbar, next to the sections,
-# instead of sitting inside their section's dropdown. Only the menu changes:
-# the page keeps its section and its URL. A category renamed in the admin simply
-# falls back into the dropdown.
+# instead of sitting inside their section: neither its dropdown nor its page
+# lists them. The category keeps its URL. One renamed in the admin simply falls
+# back into its section.
 # The no-break space decides where the two-line label breaks.
 NAVBAR_CATEGORIES = {
     (Section.TRITOVATHMIA, "ΑΚΑΔΗΜΙΕΣ ΕΜΠΟΡΙΚΟΥ ΝΑΥΤΙΚΟΥ"): _(
         "Ακαδημίες Εμπορικού\N{NO-BREAK SPACE}Ναυτικού"
     ),
 }
+
+
+def is_promoted(category):
+    """Whether a category, or the one above it, stands on its own in the navbar."""
+    root = category.parent or category
+    return (root.section, root.name) in NAVBAR_CATEGORIES
 
 
 def navigation(request):

@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _, ngettext
 from django_ratelimit.decorators import ratelimit
 
+from .context_processors import NAVBAR_CATEGORIES, is_promoted
 from .forms import ContactForm
 from .models import Announcement, Category, Document, Section
 from .notifications import send_contact_notification
@@ -120,12 +121,20 @@ def section_view(request, section):
     if section not in Section.values:
         raise Http404
     label = Section(section).label
+    promoted = [name for home, name in NAVBAR_CATEGORIES if home == section]
     roots = _category_cards(
-        Category.objects.filter(section=section, parent__isnull=True, is_active=True)
+        Category.objects.filter(
+            section=section, parent__isnull=True, is_active=True
+        ).exclude(name__in=promoted)
     )
-    loose_docs = Document.objects.filter(
-        is_active=True, category__section=section
-    ).select_related("category")[:100]
+    elsewhere = Category.objects.filter(section=section).filter(
+        Q(name__in=promoted, parent__isnull=True) | Q(parent__name__in=promoted)
+    )
+    loose_docs = (
+        Document.objects.filter(is_active=True, category__section=section)
+        .exclude(category__in=elsewhere)
+        .select_related("category")[:100]
+    )
     return render(
         request,
         "content/section.html",
@@ -145,6 +154,7 @@ def category_view(request, slug):
         "content/category.html",
         {
             "category": category,
+            "promoted": is_promoted(category),
             "subcategories": subcategories,
             "documents": documents,
             "links": links,
