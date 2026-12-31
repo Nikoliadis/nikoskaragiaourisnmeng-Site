@@ -1,0 +1,5 @@
+<input id="{{ field.name }}" name="{{ field.name }}" type="text" inputmode="decimal" autocomplete="off" maxlength="5"
+       value="{{ field.value }}" placeholder="0 – 20" title="Βαθμός από 0 έως 20, π.χ. 15,5"
+       pattern="\s*(1?[0-9]([.,][0-9]{1,2})?|20([.,]00?)?)\s*"{% if required %} required{% endif %}{% if field.error %} aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %}
+       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 placeholder:text-slate-400 aria-invalid:border-red-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-600">
+{% if field.error %}<p id="{{ field.name }}-error" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ field.error }}</p>{% endif %}

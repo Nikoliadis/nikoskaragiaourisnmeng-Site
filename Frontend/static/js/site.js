@@ -63,6 +63,10 @@ function setUpFilter() {
   const count = document.querySelector("[data-filter-count]");
   const empty = document.querySelector("[data-filter-empty]");
   const total = items.length;
+  // Collapsible groups inside the list: open while searching, so a match is
+  // never left out of sight, and back to how they were afterwards.
+  const groups = [...list.querySelectorAll("[data-filter-group]")];
+  const wasOpen = new Map();
 
   // Accent-insensitive: typing "μηχανολογια" should still find «Μηχανολογία».
   // NFD splits an accented letter into letter + accent, and the range below is
@@ -77,6 +81,7 @@ function setUpFilter() {
   const kinds = new Set(items.map((item) => item.dataset.kind));
   const noun = (n) => {
     if (kinds.size === 1 && kinds.has("link")) return n === 1 ? "σύνδεσμος" : "σύνδεσμοι";
+    if (kinds.size === 1 && kinds.has("school")) return n === 1 ? "σχολή" : "σχολές";
     if (kinds.size === 1 && kinds.has("file")) return n === 1 ? "αρχείο" : "αρχεία";
     return n === 1 ? "στοιχείο" : "στοιχεία";
   };
@@ -88,6 +93,17 @@ function setUpFilter() {
       const match = !needle || haystacks[index].includes(needle);
       item.classList.toggle("hidden", !match);
       if (match) shown += 1;
+    });
+    groups.forEach((group) => {
+      const hasMatch = group.querySelector("[data-filter-item]:not(.hidden)");
+      group.classList.toggle("hidden", !hasMatch);
+      if (needle) {
+        if (!wasOpen.has(group)) wasOpen.set(group, group.open);
+        group.open = true;
+      } else if (wasOpen.has(group)) {
+        group.open = wasOpen.get(group);
+        wasOpen.delete(group);
+      }
     });
     if (count) {
       count.textContent = needle
@@ -105,6 +121,60 @@ function setUpFilter() {
     }
   });
   apply();
+}
+
+// ---------------------------------------------------------------------------
+// Points calculator: show the subjects of the chosen field
+// ---------------------------------------------------------------------------
+function setUpMoria() {
+  const form = document.querySelector("[data-moria]");
+  // A property, not an attribute: htmx keeps the markup of a page for the Back
+  // button but not its listeners, so a restored form must be set up again.
+  if (!form || form.moriaReady) return;
+  form.moriaReady = true;
+
+  const select = form.querySelector("select");
+  const buttons = [...form.querySelectorAll("[data-moria-kind]")];
+  const grades = [...form.querySelectorAll("[data-moria-grade]")];
+  const specials = [...form.querySelectorAll("[data-moria-special]")];
+  const current = () => select.selectedOptions[0];
+
+  function showSubjects() {
+    const { subjects, specials: offered } = current().dataset;
+    subjects.split("|").forEach((name, index) => {
+      const label = grades[index].querySelector("[data-moria-label]");
+      if (label.textContent === name) return;
+      // A grade must not end up under a different subject.
+      label.textContent = name;
+      grades[index].querySelector("input").value = "";
+    });
+    specials.forEach((field) => {
+      const wanted = offered.split(" ").includes(field.dataset.moriaSpecial);
+      field.classList.toggle("hidden", !wanted);
+      field.querySelector("input").disabled = !wanted;
+    });
+  }
+
+  function showKind(kind) {
+    [...select.querySelectorAll("optgroup")].forEach((group) => {
+      const wanted = group.dataset.kind === kind;
+      group.hidden = !wanted;
+      group.disabled = !wanted; // Safari lists hidden options; at least grey them
+      if (wanted && current().dataset.kind !== kind) {
+        select.value = group.querySelector("option").value;
+      }
+    });
+    buttons.forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.moriaKind === kind)));
+    showSubjects();
+  }
+
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-pressed") !== "true") showKind(b.dataset.moriaKind);
+  }));
+  select.addEventListener("change", showSubjects);
+  form.querySelector("[data-moria-kinds]").classList.remove("hidden");
+  showKind(current().dataset.kind);
 }
 
 // ---------------------------------------------------------------------------
@@ -327,6 +397,7 @@ function setUpProgress() {
 // ---------------------------------------------------------------------------
 function initPage() {
   setUpFilter();
+  setUpMoria();
   setUpReveal();
   setUpBackToTop();
   setUpDownloads();
@@ -342,6 +413,12 @@ document.addEventListener("DOMContentLoaded", () => {
 // htmx replaces the body on a boosted navigation, so anything bound to page
 // elements has to be wired up again for the new content.
 document.addEventListener("htmx:afterSwap", () => {
+  initPage();
+  window.initHero && window.initHero();
+});
+
+// The Back button restores a saved copy of the page, again without listeners.
+document.addEventListener("htmx:historyRestore", () => {
   initPage();
   window.initHero && window.initHero();
 });

@@ -1,0 +1,57 @@
+{% load i18n %}
+{% comment %}
+  The points calculator form. Shared by the home page and /moria/, where it
+  always leads. The select alone is enough without JavaScript; site.js adds the
+  ΕΠΑΛ / ΓΕΛ switch and changes the subject names on the spot. Not boosted, so
+  that the browser itself jumps to the results; no autocomplete, so that it
+  never brings back old grades under other subjects.
+{% endcomment %}
+<form action="{% url 'content:moria' %}#apotelesmata" method="get" hx-boost="false" autocomplete="off" data-moria class="surface rounded-2xl p-6 sm:p-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+    <div data-moria-kinds class="hidden">
+      <div class="flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Τύπος λυκείου">
+        {% for kind, name in moria.kinds %}
+          <button type="button" data-moria-kind="{{ kind }}" aria-pressed="false" class="flex-1 rounded-md px-6 py-2 font-medium text-slate-600 transition aria-pressed:bg-white aria-pressed:text-brand-700 aria-pressed:shadow-sm dark:text-slate-300 dark:aria-pressed:bg-slate-950 dark:aria-pressed:text-brand-400">{{ name }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="min-w-0 flex-1">
+      <label for="omada" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Τομέας ή επιστημονικό πεδίο</label>
+      <select id="omada" name="omada" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+        {% for kind, name in moria.kinds %}
+          <optgroup label="{{ name }}" data-kind="{{ kind }}">
+            {% for choice in moria.choices %}{% if choice.kind == kind %}
+              <option value="{{ choice.value }}" data-kind="{{ kind }}" data-subjects="{{ choice.subjects|join:'|' }}" data-specials="{{ choice.specials|join:' ' }}"{% if choice.value == moria.chosen.value %} selected{% endif %}>{{ choice.label }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+    {% for field in moria.grades %}
+      <div data-moria-grade class="flex flex-col justify-end">
+        <label for="{{ field.name }}" data-moria-label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ field.label }}</label>
+        {% include "content/partials/moria_input.html" with required=True %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <details class="mt-6"{% if moria.specials_open %} open{% endif %}>
+    <summary class="cursor-pointer font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">Δίνεις και ειδικά μαθήματα;</summary>
+    <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Συμπλήρωσε μόνο όσα δίνεις.</p>
+    <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% for field in moria.specials %}
+        <div data-moria-special="{{ field.name }}" class="flex flex-col justify-end{% if not field.offered %} hidden{% endif %}">
+          <label for="{{ field.name }}" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{{ field.label }}</label>
+          {% include "content/partials/moria_input.html" %}
+        </div>
+      {% endfor %}
+    </div>
+  </details>
+
+  <button type="submit" class="btn-primary mt-6 w-full justify-center sm:w-auto">
+    <span class="material-symbols-outlined text-xl">calculate</span>Υπολογισμός
+  </button>
+</form>

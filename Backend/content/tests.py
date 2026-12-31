@@ -18,6 +18,7 @@ from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
+from . import moria
 from .context_processors import NAVBAR_CATEGORIES
 from .management.commands.setup_menu import MENU
 from .models import Announcement, Category, ContactMessage, Document, Link, Section
@@ -1204,6 +1205,7 @@ class PageDescriptionTests(TestCase):
             reverse("content:profile"),
             reverse("content:announcements"),
             reverse("content:contact"),
+            reverse("content:moria"),
             *(reverse("content:section", args=[s]) for s in Section.values),
             root.get_absolute_url(),
             other.get_absolute_url(),
@@ -1220,3 +1222,113 @@ class PageDescriptionTests(TestCase):
                 self.assertIsNotNone(match, f"{pattern} missing on {url}")
                 found.append(match.group(1))
             self.assertEqual(len(set(found)), len(urls), found)
+
+
+class MoriaTests(TestCase):
+    """The points calculator. Expected numbers are worked out by hand."""
+
+    GRADES = {"v1": "15", "v2": "16", "v3": "14,5", "v4": "17"}
+
+    def school(self, kind, group, code, grades, specials=None):
+        grades = [moria.parse_grade(g) for g in grades]
+        specials = {k: moria.parse_grade(g) for k, g in (specials or {}).items()}
+        _mean, results = moria.evaluate(kind, group, grades, specials)
+        return next(r for r in results if r["code"] == code)
+
+    def test_every_school_has_weights_that_add_up(self):
+        for kind, groups in moria.GROUPS.items():
+            codes = [s["code"] for s in moria.data()[kind]]
+            self.assertEqual(len(codes), len(set(codes)))
+            for school in moria.data()[kind]:
+                needs = school.get("special", [])
+                music = any(n["any"][0] in ("mt", "mp") for n in needs)
+                extra = sum(n["w"] for n in needs) if music else 0
+                for group, weights in school["weights"].items():
+                    self.assertIn(group, groups)
+                    self.assertEqual(sum(weights) + extra, 100, school["name"])
+                for need in needs:
+                    self.assertLessEqual(set(need["any"]), set(moria.SPECIAL_SUBJECTS))
+
+    def test_points_and_base(self):
+        # Mechanical engineering, Thessaloniki: 25% each, base 18150.
+        school = self.school("epal", "11", "211", ["18", "19", "18", "18"])
+        self.assertEqual(school["points"], 18250)
+        self.assertEqual((school["base"], school["diff"]), (18150, 100))
+        self.assertEqual(school["status"], moria.PASS)
+        school = self.school("epal", "11", "211", ["18", "18", "18", "18"])
+        self.assertEqual((school["diff"], school["status"]), (-150, moria.CLOSE))
+
+    def test_weights_follow_the_order_of_the_subjects(self):
+        # Production engineering, Chania: 30-20-25-25.
+        school = self.school("epal", "11", "230", ["20", "10", "10", "10"])
+        self.assertEqual(school["points"], 13000)
+
+    def test_mean_below_the_minimum_entry_mark_fails(self):
+        school = self.school("epal", "11", "211", ["8", "8", "8", "8"])
+        self.assertEqual(school["status"], moria.FAIL)
+        self.assertIn("8,63", school["reasons"][0])
+
+    def test_best_language_counts(self):
+        # Journalism takes any one of four languages at 20%.
+        four = ["15", "15", "15", "15"]
+        school = self.school("epal", "22", "147", four, {"en": "12", "fr": "18"})
+        self.assertEqual(school["points"], 15000 + 3600)
+        school = self.school("epal", "22", "147", four)
+        self.assertEqual(school["status"], moria.SPECIAL)
+        self.assertIsNone(school["points"])
+
+    def test_special_subject_has_its_own_minimum(self):
+        school = self.school("epal", "22", "147", ["15"] * 4, {"en": "10,6"})
+        self.assertEqual(school["status"], moria.FAIL)
+
+    def test_two_special_subjects_and_music(self):
+        # Architecture, Thessaloniki: two drawing subjects at 10% each.
+        school = self.school("epal", "14", "233", ["18"] * 4, {"fs": "15"})
+        self.assertEqual(school["missing"], ["Γραμμικό Σχέδιο"])
+        school = self.school("epal", "14", "233", ["18"] * 4, {"fs": "15", "gs": "16"})
+        self.assertEqual(school["points"], 18000 + 1500 + 1600)
+        # Music, Thessaloniki: 20-25-0-0 plus 30 and 25 for music.
+        school = self.school(
+            "epal", "11", "406", ["10", "12", "20", "20"], {"mt": "15", "mp": "16"}
+        )
+        self.assertEqual(school["points"], 2000 + 3000 + 4500 + 4000)
+
+    def test_two_languages_are_needed_where_two_are_asked(self):
+        school = self.school("gel", "1", "385", ["15"] * 4, {"en": "15"})
+        self.assertEqual(school["status"], moria.SPECIAL)
+        school = self.school(
+            "gel", "1", "385", ["15"] * 4, {"en": "15", "fr": "12", "de": "16"}
+        )
+        self.assertEqual(school["points"], 15000 + 3000 + 3200)
+
+    def test_grades_are_read_the_way_people_write_them(self):
+        self.assertEqual(moria.parse_grade(" 17,5 "), moria.parse_grade("17.5"))
+        for wrong in ("", "20,1", "-3", "abc", "1e1", "NaN", "١٥", "15,555"):
+            self.assertIsNone(moria.parse_grade(wrong), wrong)
+
+    def test_the_page_shows_results_for_every_field(self):
+        url = reverse("content:moria")
+        self.assertNotContains(self.client.get(url), 'id="apotelesmata"')
+        for kind, groups in moria.GROUPS.items():
+            for group in groups:
+                response = self.client.get(
+                    url, {"omada": f"{kind}-{group}", **self.GRADES}
+                )
+                self.assertContains(response, 'id="apotelesmata"')
+                self.assertGreater(response.context["total"], 0)
+
+    def test_bad_input_explains_itself(self):
+        url = reverse("content:moria")
+        response = self.client.get(url, {"omada": "epal-11", **self.GRADES, "v2": "25"})
+        self.assertContains(response, "Γράψε βαθμό από 0 έως 20", count=1)
+        self.assertNotContains(response, 'id="apotelesmata"')
+        response = self.client.get(
+            url, {"omada": "<script>", **self.GRADES, "v1": '"><script>'}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '"><script>')
+
+    def test_home_page_carries_the_form(self):
+        html = self.client.get(reverse("content:home")).content.decode()
+        self.assertIn(f'action="{reverse("content:moria")}#apotelesmata"', html)
+        self.assertLess(html.index("Περισσότερα για μένα"), html.index("data-moria "))

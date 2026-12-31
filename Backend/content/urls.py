@@ -14,6 +14,7 @@ urlpatterns = [
     path("enimerosi/<uslug:slug>/", views.announcement_detail, name="announcement"),
     path("epikoinonia/", views.contact, name="contact"),
     path("kateigoria/<uslug:slug>/", views.category_view, name="category"),
+    path("moria/", views.moria_view, name="moria"),
     path("lipsi/<int:pk>/", views.download, name="download"),
     # Top-level sections (panellinies / askiseis / ebooks / xrisima)
     path("<slug:section>/", views.section_view, name="section"),

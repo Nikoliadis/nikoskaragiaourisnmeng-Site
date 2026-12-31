@@ -24,6 +24,7 @@ class StaticViewSitemap(Sitemap):
         return [
             ("content:home", 1.0),
             ("content:profile", 0.9),
+            ("content:moria", 0.8),
             ("content:announcements", 0.6),
             ("content:contact", 0.5),
         ]

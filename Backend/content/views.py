@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _, ngettext
 from django_ratelimit.decorators import ratelimit
 
+from . import moria
 from .context_processors import NAVBAR_CATEGORIES, is_promoted
 from .forms import ContactForm
 from .models import Announcement, Category, Document, Section
@@ -113,8 +114,93 @@ def home(request):
             "cards": cards,
             "hero_slides": HERO_SLIDES,
             "recent_documents": recent,
+            "moria": _moria_form({}),
         },
     )
+
+
+def _moria_form(query):
+    """What the points form shows, filled in from the query string if any."""
+    choices = [
+        {
+            "value": f"{kind}-{group}",
+            "kind": kind,
+            "label": label,
+            "subjects": subjects,
+            "specials": moria.special_for(kind, group),
+        }
+        for kind, groups in moria.GROUPS.items()
+        for group, (label, subjects) in groups.items()
+    ]
+    # An unknown field in the address falls back to the first one.
+    chosen = next((c for c in choices if c["value"] == query.get("omada")), choices[0])
+
+    def field(name, label, required):
+        text = query.get(name, "").strip()[:10]
+        grade = moria.parse_grade(text)
+        wrong = grade is None and (text or (required and "omada" in query))
+        return {
+            "name": name,
+            "label": label,
+            "value": text,
+            "grade": grade,
+            "error": _("Γράψε βαθμό από 0 έως 20, π.χ. 15,5") if wrong else "",
+        }
+
+    grades = [
+        field(f"v{number}", label, True)
+        for number, label in enumerate(chosen["subjects"], start=1)
+    ]
+    specials = [
+        field(key, label, False) | {"offered": key in chosen["specials"]}
+        for key, label in moria.SPECIAL_SUBJECTS.items()
+    ]
+    offered = [f for f in specials if f["offered"]]
+    return {
+        "kinds": [("epal", "ΕΠΑΛ"), ("gel", "ΓΕΛ")],
+        "choices": choices,
+        "chosen": chosen,
+        "grades": grades,
+        "specials": specials,
+        "specials_open": any(f["value"] for f in offered),
+        "valid": all(f["grade"] is not None for f in grades)
+        and not any(f["error"] for f in offered),
+    }
+
+
+def moria_view(request):
+    """Entry points per school, against last year's bases.
+
+    A plain GET form: it works without JavaScript, the result can be
+    bookmarked, and nothing is written to the database.
+    """
+    form = _moria_form(request.GET)
+    context = {
+        "moria": form,
+        "weights_year": moria.data()["weights_year"],
+        "base_year": moria.data()["base_year"],
+    }
+    if form["valid"]:
+        kind, group = form["chosen"]["value"].split("-")
+        mean, results = moria.evaluate(
+            kind,
+            group,
+            [f["grade"] for f in form["grades"]],
+            {f["name"]: f["grade"] for f in form["specials"] if f["grade"] is not None},
+        )
+        context["mean"] = mean
+        context["total"] = len(results)
+        context["passed"] = sum(r["status"] == moria.PASS for r in results)
+        context["result_groups"] = [
+            {
+                "status": status,
+                "title": title,
+                "open": status in (moria.PASS, moria.CLOSE),
+                "schools": [r for r in results if r["status"] == status],
+            }
+            for status, title in moria.STATUS_LABELS.items()
+        ]
+    return render(request, "content/moria.html", context)
 
 
 def section_view(request, section):

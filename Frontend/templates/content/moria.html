@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}Υπολογισμός μορίων Πανελλαδικών {{ weights_year }} για ΓΕΛ και ΕΠΑΛ — Νικόλαος Καραγκιαούρης{% endblock %}
+{% block description %}Υπολόγισε τα μόριά σου για τις Πανελλαδικές {{ weights_year }}, ΓΕΛ και ΕΠΑΛ, με ειδικά μαθήματα και ΕΒΕ, και δες σε ποιες σχολές περνάς με τις βάσεις του {{ base_year }}.{% endblock %}
+{% block og_title %}Υπολογισμός μορίων Πανελλαδικών {{ weights_year }} — ΓΕΛ και ΕΠΑΛ{% endblock %}
+{% block og_description %}Γράψε τους βαθμούς σου και δες τα μόριά σου και σε ποιες σχολές περνάς με τις βάσεις του {{ base_year }}.{% endblock %}
+
+{% block content %}
+<div class="border-b border-slate-200 bg-white dark:bg-slate-900 dark:border-slate-800">
+  <div class="container-page py-10">
+    <nav class="mb-2 text-sm text-slate-400 dark:text-slate-500">
+      <a href="{% url 'content:home' %}" class="hover:text-brand-600">Αρχική</a> /
+      <span class="text-slate-600 dark:text-slate-400">Υπολογισμός μορίων</span>
+    </nav>
+    <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">Υπολογισμός μορίων Πανελλαδικών {{ weights_year }}</h1>
+    <p class="mt-2 text-slate-600 dark:text-slate-400">Συντελεστές του {{ weights_year }}, σύγκριση με τις βάσεις και τις ΕΒΕ του {{ base_year }}. Για ημερήσια ΓΕΛ και ΕΠΑΛ.</p>
+  </div>
+</div>
+
+<div class="container-page py-10">
+  {% include "content/partials/moria_form.html" %}
+
+  {% if result_groups %}
+  <section id="apotelesmata" class="mt-10 scroll-mt-24">
+    <h2 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Περνάς σε {{ passed }} από {{ total }} σχολές</h2>
+    <p class="mt-1 text-slate-600 dark:text-slate-400">{% if moria.chosen.kind == "gel" %}ΓΕΛ, {{ moria.chosen.label }}{% else %}ΕΠΑΛ, τομέας {{ moria.chosen.label }}{% endif %} · Μέσος όρος {{ mean }} · με τις βάσεις του {{ base_year }}</p>
+
+    <div class="mt-6">{% include "content/partials/filter_box.html" with filter_label="Αναζήτηση σχολής ή πόλης" %}</div>
+
+    <div data-filter-list class="space-y-4">
+      {% for group in result_groups %}{% if group.schools %}
+      <details data-filter-group class="surface overflow-hidden rounded-2xl"{% if group.open %} open{% endif %}>
+        <summary class="cursor-pointer px-5 py-4 font-semibold text-slate-900 dark:text-slate-100">{{ group.title }} <span class="font-normal text-slate-500 dark:text-slate-400">({{ group.schools|length }})</span></summary>
+        <ul class="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+          {% for school in group.schools %}
+          <li data-filter-item data-kind="school" class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <h3 class="font-medium text-slate-900 dark:text-slate-100">{{ school.name }}</h3>
+              <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ school.uni }} · Συντελεστές {{ school.weights|join:"-" }}{% if school.ebe is not None %} · ΕΒΕ {{ school.ebe }}{% endif %}{% if school.changed %} · <span class="text-amber-700 dark:text-amber-400">νέοι συντελεστές φέτος</span>{% endif %}</p>
+              {% if school.missing %}<p class="mt-0.5 text-sm text-amber-700 dark:text-amber-400">Χρειάζεται: {{ school.missing|join:" και " }}</p>{% endif %}
+              {% for reason in school.reasons %}<p class="mt-0.5 text-sm text-red-600 dark:text-red-400">{{ reason }}</p>{% endfor %}
+            </div>
+            <dl class="grid shrink-0 grid-cols-3 gap-4 text-sm tabular-nums sm:w-72 sm:text-right">
+              <div><dt class="text-slate-500 dark:text-slate-400">Μόρια</dt><dd class="font-semibold text-slate-900 dark:text-slate-100">{{ school.points|default_if_none:"–" }}</dd></div>
+              <div><dt class="text-slate-500 dark:text-slate-400">Βάση {{ base_year }}</dt><dd class="text-slate-700 dark:text-slate-300">{{ school.base|default_if_none:"–" }}</dd></div>
+              <div><dt class="text-slate-500 dark:text-slate-400">Διαφορά</dt><dd class="{% if school.diff is None %}text-slate-700 dark:text-slate-300{% elif school.diff >= 0 %}text-green-700 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{% if school.diff is None %}–{% else %}{% if school.diff > 0 %}+{% endif %}{{ school.diff }}{% endif %}</dd></div>
+            </dl>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}{% endfor %}
+    </div>
+    <p data-filter-empty class="hidden rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">Καμία σχολή δεν ταιριάζει με την αναζήτηση.</p>
+  </section>
+  {% endif %}
+
+  <section class="mt-10 text-sm text-slate-600 dark:text-slate-400">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">Τι να έχεις υπόψη</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5">
+      <li>Το αποτέλεσμα είναι ενδεικτικό. Οι βάσεις και οι ΕΒΕ του {{ weights_year }} θα βγουν μετά τις εξετάσεις και μπορεί να διαφέρουν από του {{ base_year }}.</li>
+      <li>Για να περάσεις χρειάζεται και ο μέσος όρος των τεσσάρων μαθημάτων, και κάθε ειδικό μάθημα, να φτάνουν την Ελάχιστη Βάση Εισαγωγής (ΕΒΕ) της σχολής.</li>
+      <li>Στην κατηγορία «Για λίγο» είναι οι σχολές που σου λείπουν έως 500 μόρια.</li>
+      <li>Όπου γράφει «νέοι συντελεστές φέτος», η βάση του {{ base_year }} βγήκε με άλλους συντελεστές, οπότε η σύγκριση είναι λιγότερο ασφαλής.</li>
+      <li>Στρατιωτικές σχολές, σώματα ασφαλείας, ΤΕΦΑΑ και Ακαδημίες Εμπορικού Ναυτικού έχουν και δικές τους προϋποθέσεις (υγειονομικές, αθλητικές ή ψυχοτεχνικές δοκιμασίες).</li>
+      <li>Δεν περιλαμβάνονται τα εσπερινά, οι ειδικές κατηγορίες υποψηφίων και τα τμήματα της πρώην ΑΣΠΑΙΤΕ, που δεν έχουν ακόμη συντελεστές για το {{ weights_year }}.</li>
+      <li>Πηγή: αποφάσεις και πίνακες του Υπουργείου Παιδείας.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}
