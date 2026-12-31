@@ -37,14 +37,15 @@
           <li data-filter-item data-kind="school" class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
               <h3 class="font-medium text-slate-900 dark:text-slate-100">{{ school.name }}</h3>
-              <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ school.uni }} · Συντελεστές {{ school.weights|join:"-" }}{% if school.ebe is not None %} · ΕΒΕ {{ school.ebe }}{% endif %}{% if school.changed %} · <span class="text-amber-700 dark:text-amber-400">νέοι συντελεστές φέτος</span>{% endif %}</p>
+              <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{{ school.uni }} · Συντελεστές {{ school.weights|join:"-" }}{% if school.changed %} · <span class="text-amber-700 dark:text-amber-400">νέοι συντελεστές φέτος</span>{% endif %}</p>
               {% if school.missing %}<p class="mt-0.5 text-sm text-amber-700 dark:text-amber-400">Χρειάζεται: {{ school.missing|join:" και " }}</p>{% endif %}
               {% for reason in school.reasons %}<p class="mt-0.5 text-sm text-red-600 dark:text-red-400">{{ reason }}</p>{% endfor %}
             </div>
-            <dl class="grid shrink-0 grid-cols-3 gap-4 text-sm tabular-nums sm:w-72 sm:text-right">
+            <dl class="grid shrink-0 grid-cols-4 gap-3 text-sm tabular-nums sm:w-88 sm:text-right">
               <div><dt class="text-slate-500 dark:text-slate-400">Μόρια</dt><dd class="font-semibold text-slate-900 dark:text-slate-100">{{ school.points|default_if_none:"–" }}</dd></div>
-              <div><dt class="text-slate-500 dark:text-slate-400">Βάση {{ base_year }}</dt><dd class="text-slate-700 dark:text-slate-300">{{ school.base|default_if_none:"–" }}</dd></div>
+              <div><dt class="text-slate-500 dark:text-slate-400">Βάση</dt><dd class="text-slate-700 dark:text-slate-300">{{ school.base|default_if_none:"–" }}</dd></div>
               <div><dt class="text-slate-500 dark:text-slate-400">Διαφορά</dt><dd class="{% if school.diff is None %}text-slate-700 dark:text-slate-300{% elif school.diff >= 0 %}text-green-700 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{% if school.diff is None %}–{% else %}{% if school.diff > 0 %}+{% endif %}{{ school.diff }}{% endif %}</dd></div>
+              <div><dt class="text-slate-500 dark:text-slate-400">ΕΒΕ</dt><dd class="{% if school.ebe is not None and mean < school.ebe %}text-red-600 dark:text-red-400{% else %}text-slate-700 dark:text-slate-300{% endif %}">{{ school.ebe|default_if_none:"–" }}</dd></div>
             </dl>
           </li>
           {% endfor %}
